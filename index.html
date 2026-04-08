@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AAmB — Cartões de Avaliação BTT</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #e8e8e8; color: #222; }
+
+/* ===== Controls Panel (hidden when printing) ===== */
+.controls {
+  max-width: 800px;
+  margin: 20px auto;
+  background: #fff;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.controls h1 { font-size: 1.3rem; margin-bottom: 16px; }
+.controls h2 { font-size: 1rem; margin: 16px 0 8px; color: #555; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+
+.input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.input-row input[type="text"] { flex: 1; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem; }
+.input-row input[type="text"]::placeholder { color: #999; }
+
+button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+.btn-primary { background: #2e7d32; color: #fff; }
+.btn-primary:hover { background: #1b5e20; }
+.btn-secondary { background: #1565c0; color: #fff; }
+.btn-secondary:hover { background: #0d47a1; }
+.btn-danger { background: #c62828; color: #fff; font-size: 0.75rem; padding: 3px 8px; }
+.btn-danger:hover { background: #b71c1c; }
+.btn-large { font-size: 1rem; padding: 10px 28px; }
+
+.sheet-list { list-style: none; margin-bottom: 8px; }
+.sheet-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; background: #f5f5f5; border-radius: 4px; margin-bottom: 4px;
+  font-size: 0.85rem;
+}
+.sheet-item .sheet-url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #333; }
+.sheet-item .sheet-tabs { color: #666; font-style: italic; }
+.sheet-item .status { font-size: 0.75rem; padding: 2px 6px; border-radius: 3px; }
+.status-ok { background: #c8e6c9; color: #2e7d32; }
+.status-err { background: #ffcdd2; color: #c62828; }
+.status-loading { background: #fff9c4; color: #f57f17; }
+
+.options-row { display: flex; gap: 16px; align-items: center; margin: 8px 0; font-size: 0.85rem; flex-wrap: wrap; }
+.options-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+.actions-row { display: flex; gap: 12px; margin-top: 16px; align-items: center; }
+.student-count { font-size: 0.85rem; color: #666; }
+
+.file-upload-row { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; }
+
+.error-msg { color: #c62828; font-size: 0.8rem; margin-top: 4px; }
+.info-msg { color: #555; font-size: 0.8rem; margin-top: 4px; font-style: italic; }
+
+/* ===== Print Area ===== */
+#print-area { padding: 10px 0; }
+
+/* ===== A4 Page ===== */
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 10px auto;
+  padding: 8mm;
+  background: #fff;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 0;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+}
+/* Inner cut guides only — no outer borders */
+.a4-page .card:nth-child(odd) {
+  border-right: 0.3pt dashed #bbb;
+}
+.a4-page .card:nth-last-child(n+3) {
+  border-bottom: 0.3pt dashed #bbb;
+}
+.a4-page.layout-10 {
+  grid-template-rows: repeat(5, 1fr);
+}
+
+/* ===== Card ===== */
+.card {
+  border: none;
+  border-radius: 0;
+  padding: 3mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 0.5pt solid #999;
+  padding-bottom: 1.5mm;
+  margin-bottom: 1.5mm;
+  min-height: 11mm;
+  gap: 2mm;
+}
+.card-header-left { flex: 1; min-width: 0; }
+.card-header-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+.card-logo {
+  max-height: 10mm;
+  max-width: 20mm;
+  object-fit: contain;
+}
+.card-logo-placeholder {
+  font-size: 7pt;
+  font-weight: 700;
+  color: #2e7d32;
+  line-height: 1.1;
+}
+.card-name {
+  font-size: 7.5pt;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.5mm;
+}
+.card-info {
+  font-size: 6pt;
+  color: #555;
+  display: flex;
+  gap: 3mm;
+}
+.card-info .label { color: #888; }
+.turma-badge {
+  display: inline-block;
+  background: #2e7d32;
+  color: #fff;
+  padding: 0.3mm 1.5mm;
+  border-radius: 1mm;
+  font-size: 5.5pt;
+  font-weight: 600;
+}
+
+/* ===== Milestones Grid ===== */
+.card-milestones {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 0.5mm;
+}
+
+.milestone {
+  border: 0.4pt solid #bbb;
+  border-radius: 0.8mm;
+  padding: 0.8mm 1mm;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  background: #fafafa;
+}
+.milestone.completed {
+  background: #f1f8e9;
+  border-color: #81c784;
+}
+.milestone-name {
+  font-size: 5.5pt;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #333;
+}
+.milestone-date {
+  font-size: 5pt;
+  color: #777;
+  margin-top: 0.3mm;
+}
+.milestone.completed .milestone-date { color: #2e7d32; font-weight: 600; }
+
+/* ===== Seal Stamp ===== */
+.seal {
+  display: none;
+}
+.milestone.completed .seal {
+  display: flex;
+  position: absolute;
+  top: 50%;
+  right: 1mm;
+  transform: translateY(-50%) rotate(-12deg);
+  width: 7mm;
+  height: 7mm;
+  border: 1.5pt solid #2e7d32;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+  font-weight: 900;
+  color: #2e7d32;
+  opacity: 0.6;
+  box-shadow: inset 0 0 0 0.7pt #2e7d32;
+  background: rgba(200,230,201,0.25);
+}
+
+/* ===== Print Styles ===== */
+@media print {
+  body { background: #fff; margin: 0; padding: 0; }
+  .controls, .no-print { display: none !important; }
+
+  .a4-page {
+    margin: 0;
+    padding: 8mm;
+    box-shadow: none;
+    page-break-after: always;
+    min-height: auto;
+    height: 281mm; /* 297 - 2*8mm */
+  }
+  .a4-page:last-child { page-break-after: avoid; }
+
+  .card {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .milestone, .milestone.completed, .seal, .turma-badge {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <h1>AAmB — Cartões de Avaliação BTT</h1>
+
+  <h2>Google Sheets</h2>
+  <div class="input-row">
+    <input type="text" id="sheet-url" placeholder="URL do Google Sheets (ex: https://docs.google.com/spreadsheets/d/...)">
+  </div>
+  <div class="input-row">
+    <input type="text" id="sheet-tabs" placeholder="Nomes das páginas separados por vírgula (ex: 3ºA, 3ºB, 4ºA)">
+    <button class="btn-secondary" onclick="addSheet()">Adicionar</button>
+  </div>
+  <p class="info-msg">A folha deve estar partilhada como "Qualquer pessoa com a ligação pode ver".</p>
+
+  <ul class="sheet-list" id="sheet-list"></ul>
+
+  <h2>Ficheiro CSV Local</h2>
+  <div class="file-upload-row">
+    <input type="file" id="csv-file" accept=".csv" multiple>
+    <button class="btn-secondary" onclick="loadLocalCSV()">Carregar</button>
+  </div>
+
+  <h2>Opções</h2>
+  <div class="options-row">
+    <label><input type="radio" name="layout" value="8" checked onchange="updateOption()"> 8 cartões/página</label>
+    <label><input type="radio" name="layout" value="10" onchange="updateOption()"> 10 cartões/página</label>
+    <label><input type="checkbox" id="filter-any" onchange="updateOption()"> Apenas com competências</label>
+  </div>
+
+  <div class="actions-row">
+    <button class="btn-primary btn-large" onclick="generateCards()">Gerar Cartões</button>
+    <button class="btn-secondary btn-large" onclick="window.print()">Imprimir</button>
+    <span class="student-count" id="student-count"></span>
+  </div>
+  <div class="error-msg" id="global-error"></div>
+</div>
+
+<div id="print-area"></div>
+
+<script>
+// ===== State =====
+const STORAGE_KEY = 'btt-aamb-config';
+const state = {
+  sheets: [],           // { url, id, tabs: string[], status: 'idle'|'loading'|'ok'|'error', error: '' }
+  localStudents: [],    // students loaded from local CSV files
+  options: { cardsPerPage: 8, filterAny: false }
+};
+
+const MILESTONE_NAMES_FULL = [
+  'Já quase me equilibro', 'Já me equilibro',
+  'Já sei pedalar', 'Sei pedalar bem',
+  'Sei andar de bicicleta (Gincana 1)', 'Posso andar na via pública (Gincana 2)',
+  'BTT Top', 'Educação Rodoviária'
+];
+const MILESTONE_NAMES_SHORT = [
+  'Quase equilibro', 'Equilibro',
+  'Sei pedalar', 'Pedalar bem',
+  'Gincana 1', 'Gincana 2',
+  'BTT Top', 'Ed. Rodoviária'
+];
+
+// ===== Google Sheets URL parsing =====
+function extractSpreadsheetId(url) {
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+function gvizUrl(spreadsheetId, tabName) {
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+}
+
+// ===== CSV Parsing =====
+function detectDelimiter(text) {
+  const firstLine = text.split('\n')[0];
+  return firstLine.includes(';') ? ';' : ',';
+}
+
+function parseCSVText(csvText) {
+  const delimiter = detectDelimiter(csvText);
+  const result = Papa.parse(csvText, { delimiter, skipEmptyLines: false });
+  return result.data;
+}
+
+function extractStudents(rows) {
+  if (rows.length < 3) return [];
+
+  // Row 0: title row (skip)
+  // Row 1: header row — extract turma from column 1
+  const headerRow = rows[1] || [];
+  const turmaMatch = (headerRow[1] || '').match(/Turma:\s*(.+)/i);
+  const turma = turmaMatch ? turmaMatch[1].trim() : '';
+
+  const students = [];
+  for (let i = 2; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue;
+    const num = (row[0] || '').trim();
+    const name = (row[1] || '').trim();
+    if (!num && !name) continue;
+
+    const milestones = [];
+    for (let j = 0; j < 8; j++) {
+      const raw = (row[j + 2] || '').trim().replace(/^["']|["']$/g, '');
+      milestones.push({
+        name: MILESTONE_NAMES_FULL[j],
+        short: MILESTONE_NAMES_SHORT[j],
+        date: raw || null,
+        completed: !!raw
+      });
+    }
+    students.push({ number: num, name, turma, milestones });
+  }
+  return students;
+}
+
+// ===== Fetch from Google Sheets =====
+async function fetchSheetData(sheetConfig) {
+  const results = [];
+  for (const tab of sheetConfig.tabs) {
+    const url = gvizUrl(sheetConfig.id, tab.trim());
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Erro ao carregar "${tab}": ${resp.status}`);
+    const text = await resp.text();
+    const rows = parseCSVText(text);
+    results.push(...extractStudents(rows));
+  }
+  return results;
+}
+
+// ===== Local CSV =====
+function loadLocalCSV() {
+  const input = document.getElementById('csv-file');
+  if (!input.files.length) return;
+
+  const promises = Array.from(input.files).map(file => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const rows = parseCSVText(reader.result);
+          resolve(extractStudents(rows));
+        } catch (e) { reject(e); }
+      };
+      reader.onerror = reject;
+      reader.readAsText(file, 'UTF-8');
+    });
+  });
+
+  Promise.all(promises).then(arrays => {
+    const students = arrays.flat();
+    state.localStudents = students;
+    showMsg(`${students.length} aluno(s) carregados de ficheiro(s) local(ais).`);
+    generateCards();
+  }).catch(err => showError(err.message));
+}
+
+// ===== Sheet Management UI =====
+function addSheet() {
+  const urlInput = document.getElementById('sheet-url');
+  const tabsInput = document.getElementById('sheet-tabs');
+  const url = urlInput.value.trim();
+  const tabsStr = tabsInput.value.trim();
+
+  if (!url) return showError('Insira o URL do Google Sheets.');
+  const id = extractSpreadsheetId(url);
+  if (!id) return showError('URL inválido. Use um URL do Google Sheets.');
+  if (!tabsStr) return showError('Insira pelo menos um nome de página.');
+
+  const tabs = tabsStr.split(',').map(t => t.trim()).filter(Boolean);
+  state.sheets.push({ url, id, tabs, status: 'idle', error: '' });
+  urlInput.value = '';
+  tabsInput.value = '';
+  clearError();
+  renderSheetList();
+  saveState();
+}
+
+function removeSheet(idx) {
+  state.sheets.splice(idx, 1);
+  renderSheetList();
+  saveState();
+}
+
+function renderSheetList() {
+  const ul = document.getElementById('sheet-list');
+  ul.innerHTML = state.sheets.map((s, i) => `
+    <li class="sheet-item">
+      <span class="sheet-url" title="${esc(s.url)}">${esc(s.url)}</span>
+      <span class="sheet-tabs">[${esc(s.tabs.join(', '))}]</span>
+      <span class="status ${s.status === 'ok' ? 'status-ok' : s.status === 'error' ? 'status-err' : s.status === 'loading' ? 'status-loading' : ''}">${
+        s.status === 'ok' ? '✓' : s.status === 'error' ? '✗' : s.status === 'loading' ? '…' : ''
+      }</span>
+      <button class="btn-danger" onclick="removeSheet(${i})">✕</button>
+    </li>
+  `).join('');
+}
+
+// ===== Options =====
+function updateOption() {
+  const layout = document.querySelector('input[name="layout"]:checked');
+  state.options.cardsPerPage = parseInt(layout.value);
+  state.options.filterAny = document.getElementById('filter-any').checked;
+  saveState();
+}
+
+// ===== Card Generation =====
+async function generateCards() {
+  clearError();
+  const sheetStudents = [];
+
+  // Fetch from all configured sheets
+  for (const sheet of state.sheets) {
+    sheet.status = 'loading';
+    renderSheetList();
+    try {
+      const students = await fetchSheetData(sheet);
+      sheetStudents.push(...students);
+      sheet.status = 'ok';
+      sheet.error = '';
+    } catch (err) {
+      sheet.status = 'error';
+      sheet.error = err.message;
+    }
+    renderSheetList();
+  }
+
+  // Combine sheet students + locally loaded students
+  let students = [...sheetStudents, ...state.localStudents];
+  if (state.options.filterAny) {
+    students = students.filter(s => s.milestones.some(m => m.completed));
+  }
+
+  document.getElementById('student-count').textContent =
+    `${students.length} aluno(s) encontrado(s)`;
+
+  if (!students.length) {
+    document.getElementById('print-area').innerHTML = '';
+    if (!state.sheets.length) showError('Adicione pelo menos uma fonte de dados.');
+    return;
+  }
+
+  renderPages(students);
+}
+
+function renderPages(students) {
+  const perPage = state.options.cardsPerPage;
+  const area = document.getElementById('print-area');
+  area.innerHTML = '';
+  const useShort = perPage === 10;
+
+  for (let i = 0; i < students.length; i += perPage) {
+    const page = document.createElement('div');
+    page.className = 'a4-page' + (perPage === 10 ? ' layout-10' : '');
+
+    const slice = students.slice(i, i + perPage);
+    slice.forEach(student => page.appendChild(createCard(student, useShort)));
+
+    area.appendChild(page);
+  }
+}
+
+function createCard(student, useShort) {
+  const card = document.createElement('div');
+  card.className = 'card';
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'card-header';
+  header.innerHTML = `
+    <div class="card-header-left">
+      <div class="card-name">${esc(student.name || '—')}</div>
+      <div class="card-info">
+        <span><span class="label">Nº</span> ${esc(student.number)}</span>
+        ${student.turma ? `<span class="turma-badge">${esc(student.turma)}</span>` : ''}
+      </div>
+    </div>
+    <div class="card-header-right">
+      <div class="card-logo-placeholder">AAmB<br>BTT</div>
+    </div>
+  `;
+  card.appendChild(header);
+
+  // Milestones grid
+  const grid = document.createElement('div');
+  grid.className = 'card-milestones';
+
+  student.milestones.forEach(m => {
+    const cell = document.createElement('div');
+    cell.className = 'milestone' + (m.completed ? ' completed' : '');
+    cell.innerHTML = `
+      <div class="milestone-name">${esc(useShort ? m.short : m.name)}</div>
+      <div class="milestone-date">${m.completed ? esc(m.date) : '__/__/____'}</div>
+      <div class="seal">✓</div>
+    `;
+    grid.appendChild(cell);
+  });
+
+  card.appendChild(grid);
+  return card;
+}
+
+// ===== Helpers =====
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+function showError(msg) { document.getElementById('global-error').textContent = msg; }
+function clearError() { document.getElementById('global-error').textContent = ''; }
+function showMsg(msg) { document.getElementById('student-count').textContent = msg; }
+
+// ===== Persistence =====
+function saveState() {
+  const data = {
+    sheets: state.sheets.map(s => ({ url: s.url, id: s.id, tabs: s.tabs })),
+    options: state.options
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.sheets) {
+      state.sheets = data.sheets.map(s => ({ ...s, status: 'idle', error: '' }));
+      renderSheetList();
+    }
+    if (data.options) {
+      state.options = { ...state.options, ...data.options };
+      document.querySelector(`input[name="layout"][value="${state.options.cardsPerPage}"]`).checked = true;
+      document.getElementById('filter-any').checked = state.options.filterAny;
+    }
+  } catch (e) { /* ignore corrupt state */ }
+}
+
+// ===== Init =====
+document.addEventListener('DOMContentLoaded', loadState);
+</script>
+</body>
+</html>
