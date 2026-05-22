@@ -658,7 +658,7 @@ function createCard(student) {
     cell.innerHTML = `
       <div class="milestone-name">${esc(m.name)}</div>
       ${m.completed ? `<div class="milestone-date">${esc(m.date)}</div>` : ''}
-      <img class="seal" src="CarimbosCartao/${stampFile}" alt="">
+      ${m.completed ? `<img class="seal" src="CarimbosCartao/${stampFile}" alt="">` : ''}
     `;
     grid.appendChild(cell);
   });
