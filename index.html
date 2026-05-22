@@ -647,11 +647,7 @@ function createCard(student) {
   const grid = document.createElement('div');
   grid.className = 'card-milestones';
 
-  const lastCompleted = student.milestones.reduce(
-    (max, m, i) => m.completed ? i : max, -1
-  );
   student.milestones.forEach((m, idx) => {
-    if (idx > lastCompleted) return;
     const cell = document.createElement('div');
     cell.className = 'milestone' + (m.completed ? ' completed' : '');
     const stampFile = (idx + 1) === 2 ? '2-TransparentePeB.png' : `${idx + 1}-Transparente.png`;
