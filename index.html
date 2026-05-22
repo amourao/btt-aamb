@@ -434,10 +434,13 @@ function extractStudents(rows, turmaOverride) {
   const students = [];
   for (let i = 2; i < rows.length; i++) {
     const row = rows[i];
-    if (!row) continue;
-    const num = (row[0] || '').trim();
-    const name = (row[1] || '').trim();
-    if (!num && !name) continue;
+    const num = (row && (row[0] || '').trim()) || '';
+    const name = (row && (row[1] || '').trim()) || '';
+    if (!num && !name) {
+      if (students.length) break;
+      continue;
+    }
+    if (!num) continue;
 
     const milestones = [];
     for (let j = 0; j < 8; j++) {
