@@ -233,7 +233,7 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  align-items: center;
   overflow: hidden;
   background: #fafafa;
 }
@@ -245,13 +245,15 @@ button {
   font-weight: 600;
   line-height: 1.2;
   color: #333;
-  padding-right: 8mm;
+  text-align: center;
+  width: 100%;
 }
 .milestone-date {
   font-size: 5pt;
   color: #777;
-  margin-top: 0.3mm;
-  padding-right: 8mm;
+  position: absolute;
+  bottom: 0.5mm;
+  right: 1mm;
 }
 .milestone.completed .milestone-date { color: #333; font-weight: 600; }
 
@@ -260,10 +262,10 @@ button {
   display: block;
   position: absolute;
   top: 50%;
-  right: 0.5mm;
-  transform: translateY(-50%);
-  width: 8mm;
-  height: 8mm;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9mm;
+  height: 9mm;
   object-fit: contain;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
