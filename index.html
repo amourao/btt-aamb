@@ -167,7 +167,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 2mm;
-  height: 9mm;
+  height: 11mm;
   margin-bottom: 0.8mm;
 }
 .card-logos img {
@@ -241,15 +241,25 @@ button {
   border-color: #bbb;
 }
 .milestone-name {
-  font-size: 5.5pt;
+  font-size: 7pt;
   font-weight: 600;
   line-height: 1.2;
   color: #333;
   text-align: center;
   width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Gincana levels have long names — allow them to wrap */
+.card-milestones > .milestone:nth-child(5) .milestone-name,
+.card-milestones > .milestone:nth-child(6) .milestone-name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .milestone-date {
-  font-size: 5pt;
+  font-size: 5.5pt;
   color: #777;
   position: absolute;
   bottom: 0.5mm;
@@ -261,7 +271,7 @@ button {
 .seal {
   display: block;
   position: absolute;
-  top: 50%;
+  top: 62%;
   left: 50%;
   transform: translate(-50%, -50%);
   width: 9mm;
@@ -270,6 +280,20 @@ button {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
   image-rendering: auto;
+}
+/* Seal sizes per row: top rows tolerate larger stamps (shorter text) */
+.card-milestones > .milestone:nth-child(1) .seal,
+.card-milestones > .milestone:nth-child(2) .seal { width: 14mm; height: 14mm; }
+.card-milestones > .milestone:nth-child(3) .seal,
+.card-milestones > .milestone:nth-child(4) .seal { width: 13mm; height: 13mm; }
+.card-milestones > .milestone:nth-child(5) .seal,
+.card-milestones > .milestone:nth-child(6) .seal { width: 12mm; height: 12mm; }
+.card-milestones > .milestone:nth-child(7) .seal,
+.card-milestones > .milestone:nth-child(8) .seal { width: 11mm; height: 11mm; }
+/* Educação Rodoviária — distinct appearance (not a learning level) */
+.card-milestones > .milestone:nth-child(8) {
+  border: 1.5pt solid #555;
+  background: #fff;
 }
 
 /* ===== Print Styles ===== */
@@ -405,8 +429,11 @@ function extractSpreadsheetId(url) {
   return m ? m[1] : null;
 }
 
+// headers=0 tells gviz to return all rows as raw data with no type inference.
+// The header row ("Nº Matr", ...) forces all columns to be treated as strings,
+// so date-formatted cells ("jan 23") come back as their display value.
 function gvizUrl(spreadsheetId, tabName) {
-  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(tabName)}`;
 }
 
 // ===== CSV Parsing =====
@@ -422,19 +449,24 @@ function parseCSVText(csvText) {
 }
 
 function extractStudents(rows, turmaOverride) {
-  if (rows.length < 3) return [];
+  // Find the first row whose col 0 is a non-empty number → that is the first student row.
+  // Works regardless of whether A1 contains "Nº Matr", is empty, or has a title.
+  let firstDataIdx = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const c0 = String(rows[i][0] || '').trim();
+    if (c0 && !isNaN(c0)) { firstDataIdx = i; break; }
+  }
+  if (firstDataIdx === -1) return [];
 
-  // Row 0: title row (skip)
-  // Row 1: header row — extract turma from column 1 (unless overridden)
   let turma = turmaOverride || '';
-  if (!turma) {
-    const headerRow = rows[1] || [];
+  if (!turma && firstDataIdx > 0) {
+    const headerRow = rows[firstDataIdx - 1] || [];
     const turmaMatch = (headerRow[1] || '').match(/Turma:\s*(.+)/i);
     turma = turmaMatch ? turmaMatch[1].trim() : '';
   }
 
   const students = [];
-  for (let i = 2; i < rows.length; i++) {
+  for (let i = firstDataIdx; i < rows.length; i++) {
     const row = rows[i];
     const num = (row && (row[0] || '').trim()) || '';
     const name = (row && (row[1] || '').trim()) || '';
